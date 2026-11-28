@@ -1,0 +1,1 @@
+{"name":"geontfy-worker","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js"},"dependencies":{"geontfy":"0.1.0","jose":"^6.0.0"}}

@@ -1,0 +1,13 @@
+{
+  "projectId": "codrcrew",
+  "appId": "1:517463115484:web:6018132ddd02da12371619",
+  "databaseURL": "https://codrcrew.firebaseio.com",
+  "storageBucket": "codrcrew.appspot.com",
+  "locationId": "us-central",
+  "apiKey": "AIzaSyALtDl85Joo9hniPRPDeDTiX81tAV2KO0Q",
+  "authDomain": "codrcrew.firebaseapp.com",
+  "messagingSenderId": "517463115484",
+  "measurementId": "G-3451Q2B203",
+  "projectNumber": "517463115484",
+  "version": "2"
+}

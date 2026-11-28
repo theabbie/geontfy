@@ -1,0 +1,31 @@
+# geontfy web
+
+Live app: https://geontfy.web.app
+
+Messaging backend: https://geontfy.abbie.workers.dev
+
+The app installs `geontfy@0.1.0` from public npm. It uses Leaflet with OpenStreetMap tiles. A user pins a location, chooses an interest and optionally adds `general`. Both are ordinary topic IDs in the library's precision-6 publisher-region protocol, with seven ancestor subscriptions per location/topic. Exact physical topics are shown in the map's hierarchy panel.
+
+Subscribe obtains browser notification permission, registers the service worker with the project's public VAPID key, signs in anonymously to Firebase, and calls the Worker with the browser's FCM token. Only acknowledged topics are marked active. Saved subscriptions, partial results, and recent matching events stay in IndexedDB on this browser. Unsubscribe and retry are available. Foreground and background messages are filtered through the published library and deduplicated in IndexedDB before display. Delivery is not guaranteed, and Web Push background delivery remains subject to browser/OS rules. Native browser notification permission must be granted by the person using the app.
+
+Publisher mode previews a radius cover and sends real data-only FCM messages through the authenticated Worker. Radius is limited to 10 km and 512 cover topics, sent in batches of 32. The server recomputes the cover and validates every requested topic. Partial failures retain the event ID and remaining topics in session storage, including after reload; retry the unchanged message to avoid duplicate display. FCM acceptance is reported separately from device delivery. Anonymous Firebase users can publish to public topics; these are not private groups.
+
+## Commands
+
+```sh
+npm ci --registry=https://registry.npmjs.org
+npm run dev
+npm test
+npm run build
+firebase deploy --only hosting --project codrcrew
+```
+
+Run these from `web/`. Local preview can explore the map and publisher UI, but subscription requests from localhost are intentionally rejected by production CORS. Test real subscriptions on the deployed site.
+
+`public/app-config.json` holds the backend URL, public VAPID key and tile URL. `src/firebase-config.json` holds the public Firebase SDK configuration retrieved via Firebase CLI. Neither contains a server secret. The service worker is bundled to `/firebase-messaging-sw.js`. Firebase Hosting deploys only the existing `geontfy` site in `codrcrew`.
+
+The Firebase account has anonymous sign-in enabled, along with the FCM, FCM Registration, and Firebase Installations APIs. No Firebase billing upgrade was made. Map attribution is visible and tile requests use normal browser caching and referrer headers.
+
+Do not put the Firebase Admin JSON or a private VAPID key into this directory. The interface uses system sans-serif and monospace fonts, square controls, muted colors, and a compact utility layout.
+
+Validation completed: eight frontend tests, eleven Worker tests, production build, zero reported npm audit vulnerabilities, desktop/mobile layout checks, and a real browser FCM subscribe/unsubscribe cycle covering fourteen physical topics including `general`. Real publishing was also verified: FCM accepted 20 cover-topic sends and the subscribed browser displayed one matching event. Temporary test subscriptions were removed.

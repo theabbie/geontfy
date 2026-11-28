@@ -1,0 +1,12 @@
+{
+  "name": "geontfy",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-28",
+  "account_id": "e740966782f2431c7fa74738e754d871",
+  "vars": {
+    "FIREBASE_PROJECT_ID": "codrcrew",
+    "ALLOWED_ORIGINS": "https://geontfy.web.app,https://theabbie.github.io"
+  },
+  "observability": {"enabled": false},
+  "ratelimits": [{"name":"SUBSCRIPTION_LIMITER","namespace_id":"1001","simple":{"limit":30,"period":60}}]
+}
