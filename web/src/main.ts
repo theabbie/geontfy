@@ -19,7 +19,7 @@ let position: Position = { lat: 12.9716, lon: 77.5946 };
 let state: StoredState = emptyState();
 let config: AppConfig;
 let busy = false;
-let gridVisible = true;
+let gridVisible = false;
 let positionRevision = 0;
 let locationRequest = 0;
 let pendingPublication: PendingPublication | undefined;
@@ -94,7 +94,7 @@ function renderMap() {
   let topics: readonly string[] = [];
   try {
     if (mode === 'subscriber') {
-      rectangle(hash, { color: '#6e8b4f', weight: 2, fillColor: '#a5ba76', fillOpacity: .25 }).addTo(coverageLayer);
+      if (element<HTMLInputElement>('area-toggle').checked) rectangle(hash, { color: '#6e8b4f', weight: 2, fillColor: '#a5ba76', fillOpacity: .25 }).addTo(coverageLayer);
       const plan = geo.subscribe(topic(), position);
       cells = plan.cells;
       topics = plan.topics;
@@ -105,11 +105,11 @@ function renderMap() {
       const plan = geo.publish({ id: 'preview', topicId: topic(), position, radiusMeters: radius(), data: null });
       cells = plan.cells;
       topics = plan.topics;
-      cells.forEach(cell => rectangle(cell, { color: '#b28559', weight: 1, fillColor: '#d5ba85', fillOpacity: .22 }).addTo(coverageLayer));
-      L.circle([position.lat, position.lon], { radius: radius(), color: '#9a6d41', weight: 2, dashArray: '6 5', fillOpacity: .03, interactive: false }).addTo(coverageLayer);
+      if (element<HTMLInputElement>('cells-toggle').checked) cells.forEach(cell => rectangle(cell, { color: '#b28559', weight: 1, fillColor: '#d5ba85', fillOpacity: .22 }).addTo(coverageLayer));
+      if (element<HTMLInputElement>('area-toggle').checked) L.circle([position.lat, position.lon], { radius: radius(), color: '#9a6d41', weight: 2, dashArray: '6 5', fillOpacity: .03, interactive: false }).addTo(coverageLayer);
       element('cell-count').textContent = String(cells.length);
       element('cell-count-label').textContent = 'cells in your reach';
-      element('grid-note').textContent = `Dashed circle: ${(radius() / 1000).toFixed(1)} km radius · shaded cells: publish cover`;
+      element('grid-note').textContent = `Dashed circle: ${(radius() / 1000).toFixed(1)} km radius · cover cells available in Layers`;
     }
     element('hash-list').innerHTML = cells.map((cell, index) => `<div class="hash-row"><span>${cell || 'world'}</span><code>${escapeHtml(topics[index])}</code></div>`).join('');
   } catch {
@@ -237,11 +237,35 @@ map.on('click', event => setPosition({ lat: event.latlng.lat, lon: event.latlng.
 map.on('zoomend', renderMap);
 marker.on('dragend', () => setPosition({ lat: marker.getLatLng().lat, lon: marker.getLatLng().lng }));
 element('recenter-button').addEventListener('click', () => map.setView([position.lat, position.lon], 14));
-element('grid-toggle').addEventListener('click', () => {
-  gridVisible = !gridVisible;
-  element('grid-toggle').classList.toggle('active', gridVisible);
-  element('grid-toggle').setAttribute('aria-pressed', String(gridVisible));
+function applyMapPreferences() {
+  gridVisible = element<HTMLInputElement>('grid-toggle').checked;
+  document.querySelector<HTMLElement>('.coverage-card')!.hidden = !element<HTMLInputElement>('details-toggle').checked;
+  document.querySelector<HTMLElement>('.map-note')!.hidden = !element<HTMLInputElement>('area-toggle').checked;
   renderMap();
+}
+const layerInputs = ['area-toggle', 'cells-toggle', 'grid-toggle', 'details-toggle'];
+try {
+  const saved = JSON.parse(localStorage.getItem('geontfy:map-view') ?? '{}');
+  for (const id of layerInputs) {
+    const input = element<HTMLInputElement>(id);
+    if (typeof saved[id] === 'boolean') input.checked = saved[id];
+  }
+} catch {}
+for (const id of layerInputs) element(id).addEventListener('change', () => {
+  applyMapPreferences();
+  try {
+    localStorage.setItem('geontfy:map-view', JSON.stringify(Object.fromEntries(layerInputs.map(id => [id, element<HTMLInputElement>(id).checked]))));
+  } catch {}
+});
+applyMapPreferences();
+document.addEventListener('click', event => {
+  if (!element('layer-menu').contains(event.target as Node)) element<HTMLDetailsElement>('layer-menu').open = false;
+});
+element('layer-menu').addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    element<HTMLDetailsElement>('layer-menu').open = false;
+    element('layer-menu').querySelector('summary')!.focus();
+  }
 });
 element('coordinates-form').addEventListener('submit', event => {
   event.preventDefault();
