@@ -21,7 +21,7 @@ let state: StoredState = emptyState();
 let config: AppConfig;
 let busy = false;
 let captchaWait: AbortController | undefined;
-let gridVisible = false;
+let gridVisible = true;
 let positionRevision = 0;
 let locationRequest = 0;
 let pendingPublication: PendingPublication | undefined;
@@ -263,7 +263,7 @@ function applyMapPreferences() {
 }
 const layerInputs = ['area-toggle', 'cells-toggle', 'grid-toggle', 'details-toggle'];
 try {
-  const saved = JSON.parse(localStorage.getItem('geontfy:map-view') ?? '{}');
+  const saved = JSON.parse(localStorage.getItem('geontfy:map-view:v2') ?? '{}');
   for (const id of layerInputs) {
     const input = element<HTMLInputElement>(id);
     if (typeof saved[id] === 'boolean') input.checked = saved[id];
@@ -272,7 +272,7 @@ try {
 for (const id of layerInputs) element(id).addEventListener('change', () => {
   applyMapPreferences();
   try {
-    localStorage.setItem('geontfy:map-view', JSON.stringify(Object.fromEntries(layerInputs.map(id => [id, element<HTMLInputElement>(id).checked]))));
+    localStorage.setItem('geontfy:map-view:v2', JSON.stringify(Object.fromEntries(layerInputs.map(id => [id, element<HTMLInputElement>(id).checked]))));
   } catch {}
 });
 applyMapPreferences();
