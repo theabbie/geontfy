@@ -35,7 +35,7 @@ Validation completed: eight frontend tests, twelve Worker tests, production buil
 The app shares `../shared/coverage.js` with the Worker, using geometry from published
 `geontfy@0.1.0`. Covers permit at most 20% excess area and fit within 125% of the
 requested radius. Precision adapts from 6 through 9; all routing topics use p9.
-See the root README for formulas, tradeoffs, examples, and the unreleased library API.
+See the root README for formulas, tradeoffs, examples, and the library API introduced in 0.2.0.
 Existing users must use Retry sync to migrate p6 subscriptions to ten p9 ancestors.
 New topics are added before old ones are removed, in batches of 32 operations.
 Acknowledged state is saved after every batch. Old pending publications are isolated

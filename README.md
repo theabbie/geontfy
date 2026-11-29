@@ -89,8 +89,8 @@ console.log(publication.coverage.spillRatio);
 const cover = coverBoundedCircle(circle({ lat: 12.9716, lon: 77.5946 }, 1500));
 ```
 
-These new exports are available when building this repository; they are **not yet in
-the npm 0.1.0 release**. No new npm release was made for this web deployment.
+These new exports are included in **geontfy 0.2.0**. The original `createGeontfy`
+API remains unchanged; bounded covering is opt-in through the new exports.
 The bounded wrapper currently uses the default `geontfy` namespace and publisher-region
 mode. The lower-level cover function returns cells and area metrics without broker coupling.
 
@@ -382,5 +382,5 @@ lookups, FCM serialization, and packaged ESM/CommonJS entry points.
 No live FCM or OSM calls are made by the tests.
 
 The existing publish workflow uses npm trusted publishing and requires npm-side
-configuration after the first manual publication. Version 0.1.0 is published on npm. All publish commands should explicitly target
+configuration after the first manual publication. Version 0.2.0 adds the bounded-cover APIs. All publish commands should explicitly target
 `https://registry.npmjs.org`; `publishConfig.registry` also selects that registry.
