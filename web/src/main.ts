@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { createIcons, ArrowUpRight, Radio, Send, LocateFixed, MapPin, Users, Route, CloudSun, CalendarDays, Check, Sparkles, BellPlus, ArrowRight, LockKeyhole, Grid2x2, MousePointer2, Focus, ScanLine, ChevronDown, X, BellOff, Trash2, RefreshCw } from 'lucide';
+import { createIcons, ArrowUpRight, Radio, Send, LocateFixed, MapPin, Users, Route, CloudSun, CalendarDays, Check, Sparkles, BellPlus, ArrowRight, LockKeyhole, Grid2x2, MousePointer2, Focus, ScanLine, ChevronDown, X, BellOff, Trash2, RefreshCw, Github } from 'lucide';
 import { decodeGeohash, encodeGeohash } from 'geontfy';
 import type { Position } from 'geontfy';
 import { allTopics, emptyState, escapeHtml, geo, isActive, makeSubscription, upsertSubscription } from './model';
@@ -11,7 +11,7 @@ import { preparePublication, sendPublication } from './publishing';
 import type { PendingPublication } from './publishing';
 import './style.css';
 
-const icons = { ArrowUpRight, Radio, Send, LocateFixed, MapPin, Users, Route, CloudSun, CalendarDays, Check, Sparkles, BellPlus, ArrowRight, LockKeyhole, Grid2x2, MousePointer2, Focus, ScanLine, ChevronDown, X, BellOff, Trash2, RefreshCw };
+const icons = { ArrowUpRight, Radio, Send, LocateFixed, MapPin, Users, Route, CloudSun, CalendarDays, Check, Sparkles, BellPlus, ArrowRight, LockKeyhole, Grid2x2, MousePointer2, Focus, ScanLine, ChevronDown, X, BellOff, Trash2, RefreshCw, Github };
 const refreshIcons = () => createIcons({ icons });
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 let mode: 'subscriber' | 'publisher' = 'subscriber';

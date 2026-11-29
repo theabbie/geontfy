@@ -26,3 +26,8 @@
 
 .layer-menu .layers-chevron{width:13px;height:13px;margin-left:3px;flex-shrink:0}
 .layer-menu[open] .layers-chevron{transform:rotate(180deg)}
+
+.topbar .github-link{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;color:inherit;text-decoration:none;flex-shrink:0}
+.topbar .github-link svg{width:21px;height:21px}
+.topbar .github-link:hover{background:var(--sage)}
+@media(max-width:650px){.topbar nav{gap:8px}}
