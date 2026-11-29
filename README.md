@@ -1,5 +1,7 @@
 # geontfy
 
+[![geontfy map app](assets/geontfy-web.png)](https://geontfy.web.app)
+
 OpenStreetMap Geohash Proximity PubSub Utility
 
 [Open the live map app](https://geontfy.web.app) · [npm package](https://www.npmjs.com/package/geontfy)
@@ -16,6 +18,85 @@ uses browser-compatible APIs and does not import Node modules.
 This package calculates routing. Your application owns the broker, credentials,
 subscriber identity, notification UI, persistence, and delivery policy. No network
 requests happen unless you explicitly use a boundary provider or transport.
+
+## Bounded circle covering in the web app
+
+The deployed app uses a bounded-spill circle cover. It guarantees geometric coverage of
+an entire positive-radius circle while allowing at most **20% excess spherical area**.
+Every retained cell must also fit within **1.25 × the requested radius**. These are
+geometric limits, not delivery guarantees or probabilities about subscriber locations.
+Exact-radius filtering still happens before an alert is displayed.
+
+The algorithm starts with a conservative cover at precision 6, refining up to precision 9
+until both limits are satisfied. It then considers ancestor replacements, choosing the
+least added area per topic saved. A replacement removes every covered descendant, so
+the result stays prefix-free. Area is computed from spherical latitude/longitude cell
+bounds; the circle uses spherical-cap area. Distance containment uses the existing
+spherical distance-extrema classifier, not corner sampling. Ties are resolved by hash
+order so browser and backend generate identical topics.
+
+This greedy merge strategy reduces topic count; it does not guarantee a globally
+minimum cover. It never relaxes a bound to fit the final 512-cell budget. Infeasible
+precision, traversal, area, distance, or cell budgets produce an explicit error.
+Very small radii and near-pole covers can exhaust those limits. The web app permits
+100 m–10 km. The bounded API requires a positive radius; the existing unbounded
+`createGeontfy` API retains its zero-radius and polygon behavior.
+
+Measured at 12.9716° N, 77.5946° E with both default limits:
+
+| Radius | Starting cover | Final cells | Excess area |
+| --- | ---: | ---: | ---: |
+| 100 m | 418 at precision 9 | 144 | 15.3% |
+| 1.5 km | 170 at precision 7 | 113 | 16.0% |
+| 5 km | 738 at precision 7 | 106 | 19.7% |
+| 10 km | 234 at precision 6 | 100 | 16.4% |
+
+Twenty percent excess area would mean at most about 16.7% outside candidates only
+under a uniform distribution of subscribers. Actual traffic depends on subscriber
+density; the area budget cannot guarantee a recipient false-positive rate.
+
+The app uses **precision-9 routing topics**, with ten ancestor subscriptions per
+location/topic, even when the selected cover uses coarser cells. All participants must
+agree on that routing precision. Existing app users see a **Retry sync** notice:
+replacement subscriptions are added before legacy precision-6 topics are removed.
+Until refreshed, legacy subscriptions do not receive precision-9 publications.
+Topic management and publishing run in batches of at most 32 upstream operations.
+Partial acknowledgements are persisted; publishing retries retain the event ID.
+Old precision-6 pending publications are not automatically replayed.
+
+The app and Worker still install the published `geontfy@0.1.0` geometry, routing, and
+FCM utilities. They share the new implementation in `shared/coverage.js`, injecting
+those published utilities. The library source also exports typed wrappers:
+
+```ts
+import { createBoundedGeontfy, coverBoundedCircle, circle } from 'geontfy';
+
+const geo = createBoundedGeontfy({
+  precision: 9,
+  maxSpillRatio: 0.2,
+  maxOvershootRatio: 0.25,
+  maxCells: 512,
+});
+const subscription = geo.subscribe('roads', { lat: 12.9716, lon: 77.5946 });
+const publication = geo.publish({
+  id: 'roadworks-001',
+  topicId: 'roads',
+  position: { lat: 12.9716, lon: 77.5946 },
+  radiusMeters: 1500,
+  data: { title: 'Roadworks nearby' },
+});
+console.log(publication.coverage.spillRatio);
+const cover = coverBoundedCircle(circle({ lat: 12.9716, lon: 77.5946 }, 1500));
+```
+
+These new exports are available when building this repository; they are **not yet in
+the npm 0.1.0 release**. No new npm release was made for this web deployment.
+The bounded wrapper currently uses the default `geontfy` namespace and publisher-region
+mode. The lower-level cover function returns cells and area metrics without broker coupling.
+
+The Layers menu independently controls the selected area, cover cells, nearby
+precision-6 reference grid, and routing details. The map uses unfiltered OpenStreetMap
+tiles; layer visibility does not change subscriptions or publishing.
 
 ## Publisher chooses the radius
 

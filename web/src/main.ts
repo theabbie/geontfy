@@ -24,7 +24,7 @@ let positionRevision = 0;
 let locationRequest = 0;
 let pendingPublication: PendingPublication | undefined;
 try {
-  pendingPublication = JSON.parse(sessionStorage.getItem('geontfy:pending-publication') ?? 'null') ?? undefined;
+  pendingPublication = JSON.parse(sessionStorage.getItem('geontfy:pending-publication:p9') ?? 'null') ?? undefined;
 } catch { pendingPublication = undefined; }
 const map = L.map('map', { zoomControl: false, worldCopyJump: true, minZoom: 2 }).setView([position.lat, position.lon], 14);
 L.control.zoom({ position: 'topright' }).addTo(map);
@@ -73,8 +73,8 @@ function rectangle(hash: string, options: L.PathOptions, label = false) {
 function renderMap() {
   gridLayer.clearLayers();
   coverageLayer.clearLayers();
-  const hash = encodeGeohash(position, 6);
-  const bounds = decodeGeohash(hash);
+  const hash = encodeGeohash(position, 9);
+  const bounds = decodeGeohash(encodeGeohash(position, 6));
   const width = bounds.east - bounds.west, height = bounds.north - bounds.south;
   if (gridVisible) {
     const seen = new Set<string>();
@@ -100,7 +100,7 @@ function renderMap() {
       topics = plan.topics;
       element('cell-count').textContent = String(element<HTMLInputElement>('general-checkbox').checked && topic() !== 'general' ? topics.length * 2 : topics.length);
       element('cell-count-label').textContent = 'subscription topics';
-      element('grid-note').textContent = `Your geohash cell · precision 6`;
+      element('grid-note').textContent = `Your geohash cell · precision 9`;
     } else {
       const plan = geo.publish({ id: 'preview', topicId: topic(), position, radiusMeters: radius(), data: null });
       cells = plan.cells;
@@ -109,12 +109,13 @@ function renderMap() {
       if (element<HTMLInputElement>('area-toggle').checked) L.circle([position.lat, position.lon], { radius: radius(), color: '#9a6d41', weight: 2, dashArray: '6 5', fillOpacity: .03, interactive: false }).addTo(coverageLayer);
       element('cell-count').textContent = String(cells.length);
       element('cell-count-label').textContent = 'cells in your reach';
-      element('grid-note').textContent = `Dashed circle: ${(radius() / 1000).toFixed(1)} km radius · cover cells available in Layers`;
+      element('grid-note').textContent = `Dashed circle: ${(radius() / 1000).toFixed(1)} km radius · ${(plan.coverage.spillRatio * 100).toFixed(1)}% extra area`;
     }
     element('hash-list').innerHTML = cells.map((cell, index) => `<div class="hash-row"><span>${cell || 'world'}</span><code>${escapeHtml(topics[index])}</code></div>`).join('');
-  } catch {
+  } catch (error) {
     element('cell-count').textContent = '—';
-    element('hash-list').textContent = 'Use letters, numbers, underscores or hyphens for the topic ID.';
+    element('grid-note').textContent = error instanceof Error ? error.message : 'Cannot calculate cover.';
+    element('hash-list').textContent = element('grid-note').textContent;
   }
 }
 function renderSubscriptions() {
@@ -175,10 +176,10 @@ async function publish() {
     const pending = pendingPublication;
     setBusy(true);
     await sendPublication(pending, body => sendPublishBatch(body, config), current => {
-      sessionStorage.setItem('geontfy:pending-publication', JSON.stringify(current));
+      sessionStorage.setItem('geontfy:pending-publication:p9', JSON.stringify(current));
       status(`FCM accepted ${current.totalTopics - current.pendingTopics.length}/${current.totalTopics} topic sends…`);
     });
-    sessionStorage.removeItem('geontfy:pending-publication');
+    sessionStorage.removeItem('geontfy:pending-publication:p9');
     pendingPublication = undefined;
     status(`Published #${pending.input.topicId}. FCM accepted all ${pending.totalTopics} topic sends. Device delivery may take time.`);
   } catch (error) {
@@ -198,7 +199,7 @@ function setMode(next: typeof mode) {
   element('action-note').innerHTML = mode === 'publisher'
     ? '<i data-lucide="send"></i> Sends a real update to this topic within the radius.'
     : '<i data-lucide="lock-keyhole"></i> Your browser will ask to allow notifications.';
-  element('map-mode-label').textContent = mode === 'publisher' ? 'Publisher · live delivery' : 'Subscriber · precision 6';
+  element('map-mode-label').textContent = mode === 'publisher' ? 'Publisher · live delivery' : 'Subscriber · precision 9';
   element('action-status').hidden = true;
   setBusy(false);
   renderMap();
@@ -333,6 +334,7 @@ try {
   L.tileLayer(config.tileUrl, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>', keepBuffer: 1 }).addTo(map);
   state = await readState();
   renderSubscriptions();
+  if (state.activeTopics.some(topic => topic.includes('.p6.'))) status('Coverage was upgraded. Use Retry sync to refresh your saved subscriptions.');
   await renderInbox();
   await resumeForegroundMessages();
 } catch (error) { status((error as Error).message, true); }

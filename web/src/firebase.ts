@@ -37,14 +37,26 @@ export async function synchronizeSubscriptions(subscriptions: Subscription[], co
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? 'Subscription service is unavailable. Try again.');
-    return result as { activeTopics: string[]; complete: boolean; failures: { message: string }[] };
+    return result as { activeTopics: string[]; complete: boolean; pending?: boolean; failures: { message: string }[] };
   }
-  const result = await update(token, subscriptions, previous.token === token ? previous.activeTopics : []);
-  const state = { token, subscriptions, activeTopics: result.activeTopics };
-  await writeState(state);
+  let result;
+  let activeTopics = previous.token === token ? previous.activeTopics : [];
+  do {
+    result = await update(token, subscriptions, activeTopics);
+    activeTopics = result.activeTopics;
+    await writeState({ token, subscriptions, activeTopics });
+  } while (result.pending && !result.failures.length);
+  const state = { token, subscriptions, activeTopics };
   if (!result.complete) throw new Error(result.failures[0]?.message ?? 'Some subscriptions need another attempt. Use Retry sync.');
   if (previous.token && previous.token !== token && previous.activeTopics.length) {
-    await update(previous.token, [], previous.activeTopics).catch(() => undefined);
+    let remaining = previous.activeTopics;
+    try {
+      let cleanup;
+      do {
+        cleanup = await update(previous.token, [], remaining);
+        remaining = cleanup.activeTopics;
+      } while (cleanup.pending && !cleanup.failures.length);
+    } catch {}
   }
   return state;
 }

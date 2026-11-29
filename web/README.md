@@ -4,11 +4,11 @@ Live app: https://geontfy.web.app
 
 Messaging backend: https://geontfy.abbie.workers.dev
 
-The app installs `geontfy@0.1.0` from public npm. It uses Leaflet with OpenStreetMap tiles. A user pins a location, chooses an interest and optionally adds `general`. Both are ordinary topic IDs in the library's precision-6 publisher-region protocol, with seven ancestor subscriptions per location/topic. Exact physical topics are shown in the map's hierarchy panel.
+The app installs `geontfy@0.1.0` from public npm. It uses Leaflet with OpenStreetMap tiles. A user pins a location, chooses an interest and optionally adds `general`. Both are ordinary topic IDs in the library's precision-9 publisher-region protocol, with ten ancestor subscriptions per location/topic. Exact physical topics are shown in the map's hierarchy panel.
 
 Subscribe obtains browser notification permission, registers the service worker with the project's public VAPID key, signs in anonymously to Firebase, and calls the Worker with the browser's FCM token. Only acknowledged topics are marked active. Saved subscriptions, partial results, and recent matching events stay in IndexedDB on this browser. Unsubscribe and retry are available. Foreground and background messages are filtered through the published library and deduplicated in IndexedDB before display. Delivery is not guaranteed, and Web Push background delivery remains subject to browser/OS rules. Native browser notification permission must be granted by the person using the app.
 
-Publisher mode previews a radius cover and sends real data-only FCM messages through the authenticated Worker. Radius is limited to 10 km and 512 cover topics, sent in batches of 32. The server recomputes the cover and validates every requested topic. Partial failures retain the event ID and remaining topics in session storage, including after reload; retry the unchanged message to avoid duplicate display. FCM acceptance is reported separately from device delivery. Anonymous Firebase users can publish to public topics; these are not private groups.
+Publisher mode previews a radius cover and sends real data-only FCM messages through the authenticated Worker. Radius is limited to 100 m–10 km and 512 cover topics, sent in batches of 32. The server recomputes the cover and validates every requested topic. Partial failures retain the event ID and remaining topics in session storage, including after reload; retry the unchanged message to avoid duplicate display. FCM acceptance is reported separately from device delivery. Anonymous Firebase users can publish to public topics; these are not private groups.
 
 ## Commands
 
@@ -28,4 +28,18 @@ The Firebase account has anonymous sign-in enabled, along with the FCM, FCM Regi
 
 Do not put the Firebase Admin JSON or a private VAPID key into this directory. The interface uses system sans-serif and monospace fonts, square controls, muted colors, and a compact utility layout.
 
-Validation completed: eight frontend tests, eleven Worker tests, production build, zero reported npm audit vulnerabilities, desktop/mobile layout checks, and a real browser FCM subscribe/unsubscribe cycle covering fourteen physical topics including `general`. Real publishing was also verified: FCM accepted 20 cover-topic sends and the subscribed browser displayed one matching event. Temporary test subscriptions were removed.
+Validation completed: eight frontend tests, twelve Worker tests, production build, zero reported npm audit vulnerabilities, desktop/mobile layout checks, and a real browser FCM subscribe/unsubscribe cycle covering fourteen physical topics including `general`. Real publishing was also verified: FCM accepted 113 bounded-cover topic sends and the subscribed browser displayed one matching event. Temporary test subscriptions were removed.
+
+## Bounded cover and migration
+
+The app shares `../shared/coverage.js` with the Worker, using geometry from published
+`geontfy@0.1.0`. Covers permit at most 20% excess area and fit within 125% of the
+requested radius. Precision adapts from 6 through 9; all routing topics use p9.
+See the root README for formulas, tradeoffs, examples, and the unreleased library API.
+Existing users must use Retry sync to migrate p6 subscriptions to ten p9 ancestors.
+New topics are added before old ones are removed, in batches of 32 operations.
+Acknowledged state is saved after every batch. Old pending publications are isolated
+by the new session-storage key and are not replayed automatically.
+
+The logo has no CSS border. Layers controls area, cover cells, the reference grid,
+and routing details; preferences persist locally. OpenStreetMap tiles are unfiltered.

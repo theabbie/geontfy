@@ -7,9 +7,9 @@ const env = { ALLOWED_ORIGINS: 'https://geontfy.web.app,https://theabbie.github.
 const body = { token: 'example-registration-token', subscriptions: [{ topicId: 'general', position: { lat: 12, lon: 77 } }], previousTopics: [] };
 const request = (origin = 'https://geontfy.web.app', method = 'POST', value = body, auth = 'Bearer test') => new Request('https://worker.test/subscriptions', { method, headers: { Origin: origin, Authorization: auth, 'Content-Type': 'application/json' }, ...(method === 'POST' ? { body: JSON.stringify(value) } : {}) });
 
-test('generates seven real library topics for general and validates limits', () => {
+test('generates ten real library topics for general and validates limits', () => {
   const result = validateRequest(body);
-  assert.equal(result.topics.length, 7);
+  assert.equal(result.topics.length, 10);
   assert.ok(result.topics.every(topic => topic.includes('.general.')));
   assert.throws(() => validateRequest({ ...body, previousTopics: ['unrelated-topic'] }));
   assert.throws(() => validateRequest({ ...body, subscriptions: Array(33).fill(body.subscriptions[0]) }));
@@ -34,8 +34,8 @@ test('successful subscription requests execute topic operations', async () => {
   const handler = createHandler({ verify: async () => 'uid', change: async (_, operation, token, topic) => calls.push({ operation, token, topic }) });
   const response = await handler(request(), env);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).activeTopics.length, 7);
-  assert.equal(calls.length, 7);
+  assert.equal((await response.json()).activeTopics.length, 10);
+  assert.equal(calls.length, 10);
   assert.equal((await handler(new Request('https://worker.test/unknown', { headers: { Origin: 'https://geontfy.web.app' } }), env)).status, 404);
 });
 
@@ -52,4 +52,26 @@ test('failed additions preserve previous topics and report partial results', asy
 test('rate limiting happens before subscription calls', async () => {
   const handler = createHandler({ verify: async () => 'uid', change: async () => assert.fail() });
   assert.equal((await handler(request(), { ...env, SUBSCRIPTION_LIMITER: { limit: async () => ({ success: false }) } })).status, 429);
+});
+
+test('precision migration adds new topics before removing legacy topics across bounded batches', async () => {
+  const subscriptions=Array.from({length:5},(_,i)=>({topicId:`interest${i}`,position:{lat:12,lon:77}}));
+  const previousTopics=Array.from({length:5},(_,i)=>`geontfy.v1.publisher-region.p6.interest${i}.world`);
+  const input=validateRequest({...body,subscriptions,previousTopics});
+  let active=previousTopics, passes=0;
+  const calls=[];
+  do {
+    let count=0;
+    const result=await synchronize({...input,previousTopics:active},async(operation,_token,topic)=>{count++;calls.push({operation,topic});});
+    assert.ok(count<=32);
+    active=result.activeTopics;
+    passes++;
+    if(result.complete)break;
+    assert.equal(result.pending,true);
+    assert.ok(passes<5);
+  } while(true);
+  assert.equal(active.length,50);
+  assert.ok(active.every(topic=>topic.includes('.p9.')));
+  assert.ok(calls.slice(0,50).every(call=>call.operation==='subscribe'));
+  assert.ok(calls.slice(50).every(call=>call.operation==='unsubscribe'));
 });

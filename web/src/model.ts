@@ -1,7 +1,9 @@
-import { createGeontfy, encodeGeohash } from 'geontfy';
+import * as core from 'geontfy';
+import { encodeGeohash } from 'geontfy';
+import { createBoundedGeontfy } from '../../shared/coverage.js';
 import type { Position } from 'geontfy';
 
-export const geo = createGeontfy({ precision: 6, maxTopics: 2000 });
+export const geo = createBoundedGeontfy(core, { precision: 9, maxCells: 512 });
 export interface Subscription {
   id: string;
   topicId: string;
@@ -16,7 +18,7 @@ export interface StoredState {
 export const emptyState = (): StoredState => ({ subscriptions: [], activeTopics: [] });
 export function makeSubscription(topicId: string, position: Position): Subscription {
   geo.subscribe(topicId, position);
-  return { id: `${topicId}:${encodeGeohash(position, 6)}`, topicId, position: { ...position }, createdAt: Date.now() };
+  return { id: `${topicId}:${encodeGeohash(position, 9)}`, topicId, position: { ...position }, createdAt: Date.now() };
 }
 export function allTopics(subscriptions: Subscription[]): string[] {
   return [...new Set(subscriptions.flatMap(sub => geo.subscribe(sub.topicId, sub.position).topics))];

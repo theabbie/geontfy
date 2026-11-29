@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allTopics, escapeHtml, geo, isActive, makeSubscription, upsertSubscription } from '../src/model';
 
-test('general is an ordinary topic with seven location subscriptions', () => {
+test('general is an ordinary topic with ten location subscriptions', () => {
   const point = { lat: 12.9716, lon: 77.5946 };
   const general = makeSubscription('general', point);
   const community = makeSubscription('community', point);
-  assert.equal(allTopics([general]).length, 7);
-  assert.equal(allTopics([general, community]).length, 14);
+  assert.equal(allTopics([general]).length, 10);
+  assert.equal(allTopics([general, community]).length, 20);
   assert.ok(allTopics([general]).every(topic => topic.includes('.general.')));
 });
 
@@ -15,7 +15,7 @@ test('saving a topic twice in one cell replaces it without duplicate subscriptio
   const a = makeSubscription('roads', { lat: 12, lon: 77 });
   const result = upsertSubscription([a], a);
   assert.equal(result.length, 1);
-  assert.equal(allTopics(result).length, 7);
+  assert.equal(allTopics(result).length, 10);
 });
 
 test('subscription state only counts active after every topic has succeeded', () => {

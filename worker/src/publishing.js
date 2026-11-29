@@ -1,14 +1,16 @@
-import { createGeontfy, toFcmMessage } from 'geontfy';
+import * as core from 'geontfy';
+import { toFcmMessage } from 'geontfy';
+import { createBoundedGeontfy } from '../../shared/coverage.js';
 
 export const PUBLISH_BATCH_SIZE = 32;
-const publisher = createGeontfy({ precision: 6, maxCells: 512, maxTopics: 512 });
+const publisher = createBoundedGeontfy(core, { precision: 9, maxCells: 512 });
 
 export function planPublication(body, uid) {
   if (!body || typeof body.id !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(body.id)) {
     throw new Error('A UUID event ID is required.');
   }
-  if (typeof body.radiusMeters !== 'number' || !Number.isFinite(body.radiusMeters) || body.radiusMeters < 0 || body.radiusMeters > 10_000) {
-    throw new Error('Publish radius must be between 0 and 10000 meters.');
+  if (typeof body.radiusMeters !== 'number' || !Number.isFinite(body.radiusMeters) || body.radiusMeters < 100 || body.radiusMeters > 10_000) {
+    throw new Error('Publish radius must be between 100 and 10000 meters.');
   }
   if (typeof body.data?.title !== 'string' || !body.data.title.trim() || body.data.title.length > 100
     || typeof body.data?.body !== 'string' || body.data.body.length > 300) {
