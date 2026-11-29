@@ -5,6 +5,7 @@
   "account_id": "e740966782f2431c7fa74738e754d871",
   "vars": {
     "FIREBASE_PROJECT_ID": "codrcrew",
+    "RECAPTCHA_SITE_KEY": "6LdgCDguAAAAANeL7HDg-OWf-t2-M0iWruZIKwFr",
     "ALLOWED_ORIGINS": "https://geontfy.web.app,https://theabbie.github.io"
   },
   "observability": {"enabled": false},

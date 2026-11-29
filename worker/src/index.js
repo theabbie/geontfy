@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
 import { synchronize, validateRequest } from './protocol.js';
 import { planPublication, publishBatch } from './publishing.js';
+import { authorizePublication, verifyPublicationGrant } from './captcha.js';
 
 const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 let cachedAccess;
@@ -78,7 +79,7 @@ export function createHandler(dependencies = {}) {
     const path = new URL(request.url).pathname;
     if (path === '/health' && request.method === 'GET') return reply({ service: 'geontfy', subscriptions: true, publishing: true, configured: Boolean(env.FIREBASE_PRIVATE_KEY && env.FIREBASE_CLIENT_EMAIL) });
     if (!allowed) return reply({ error: 'Origin is not allowed.' }, 403);
-    if (!['/subscriptions', '/publish'].includes(path)) return reply({ error: 'Not found.' }, 404);
+    if (!['/subscriptions', '/publish', '/publish/authorize'].includes(path)) return reply({ error: 'Not found.' }, 404);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
       ...cors, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600',
     } });
@@ -92,14 +93,23 @@ export function createHandler(dependencies = {}) {
     if (env.SUBSCRIPTION_LIMITER && !(await env.SUBSCRIPTION_LIMITER.limit({ key: `uid:${uid}` })).success) return reply({ error: 'Too many updates. Try again in a minute.' }, 429);
     if (!request.headers.get('Content-Type')?.includes('application/json')) return reply({ error: 'JSON body required.' }, 415);
     if (Number(request.headers.get('Content-Length')) > 32_768) return reply({ error: 'Request too large.' }, 413);
-    let input;
+    let input, body;
     try {
-      const body = await request.text();
-      if (body.length > 32_768) return reply({ error: 'Request too large.' }, 413);
-      input = path === '/publish' ? planPublication(JSON.parse(body), uid) : validateRequest(JSON.parse(body));
+      const raw = await request.text();
+      if (raw.length > 32_768) return reply({ error: 'Request too large.' }, 413);
+      body = JSON.parse(raw);
+      input = path.startsWith('/publish') ? planPublication(body, uid) : validateRequest(body);
     } catch (error) { return reply({ error: error.message }, 400); }
     if (!env.FIREBASE_PRIVATE_KEY || !env.FIREBASE_CLIENT_EMAIL) return reply({ error: 'Messaging service is not configured.' }, 503);
+    if (path === '/publish/authorize') {
+      try {
+        const publishGrant = await authorizePublication(body, input, uid, origin, env, dependencies.captchaFetch);
+        return reply({ publishGrant });
+      } catch { return reply({ error: 'Could not verify reCAPTCHA. Complete the checkbox again and retry.' }, 403); }
+    }
     if (path === '/publish') {
+      try { await verifyPublicationGrant(body.publishGrant, input, uid, origin, env); }
+      catch { return reply({ error: 'Publishing verification is missing or expired. Complete the checkbox again.' }, 403); }
       const result = await publishBatch(input, message => send(env, message));
       return reply(result, result.complete ? 200 : 207);
     }

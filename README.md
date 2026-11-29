@@ -7,7 +7,8 @@ OpenStreetMap Geohash Proximity PubSub Utility
 [Open the live map app](https://geontfy.web.app) · [npm package](https://www.npmjs.com/package/geontfy)
 
 The app supports location/topic subscriptions and radius-targeted publishing through
-Firebase Cloud Messaging, with a Cloudflare Worker backend. General is an ordinary
+Firebase Cloud Messaging, with a Cloudflare Worker backend. Publishing requires a
+server-verified reCAPTCHA v2 checkbox; subscriptions do not. General is an ordinary
 opt-in topic. See [web](web/README.md) and [backend](worker/README.md) setup details.
 
 Turn geographic regions into exact-match pub/sub topics. Plan subscriptions and

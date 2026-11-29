@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { authorizePublication } from '../src/captcha.js';
 import { createHandler } from '../src/index.js';
 import { planPublication, publishBatch } from '../src/publishing.js';
 
 const body = { id: 'f8dfb61a-7f04-4c99-bad0-204953a88ad0', topicId: 'general', position: { lat: 12.9716, lon: 77.5946 }, radiusMeters: 1500, data: { title: 'Nearby test', body: 'Testing radius delivery' } };
-const env = { ALLOWED_ORIGINS: 'https://geontfy.web.app,https://theabbie.github.io', FIREBASE_PROJECT_ID: 'codrcrew', FIREBASE_CLIENT_EMAIL: 'test', FIREBASE_PRIVATE_KEY: 'test' };
+const env = { ALLOWED_ORIGINS: 'https://geontfy.web.app,https://theabbie.github.io', FIREBASE_PROJECT_ID: 'codrcrew', FIREBASE_CLIENT_EMAIL: 'test', FIREBASE_PRIVATE_KEY: 'test', RECAPTCHA_SECRET_KEY: 'test', PUBLISH_GRANT_SECRET: 'test-grant-key-with-at-least-32-bytes' };
 function request(value = body, auth = 'Bearer test', origin = 'https://geontfy.web.app') {
   return new Request('https://worker.test/publish', { method: 'POST', headers: { Origin: origin, Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
 }
@@ -62,7 +63,8 @@ test('publishing enforces authentication, CORS and server-side validation', asyn
   assert.equal((await handler(request(body, 'Bearer test', 'https://evil.test'), env)).status, 403);
   assert.equal((await handler(request({ ...body, radiusMeters: 20000 }), env)).status, 400);
   assert.equal(sent.length, 0);
-  const response = await handler(request(), env);
+  const publishGrant = await authorizePublication({ ...body, captchaToken: 'test' }, planPublication(body, 'user'), 'user', 'https://geontfy.web.app', env, async () => Response.json({ success: true, hostname: 'geontfy.web.app' }));
+  const response = await handler(request({ ...body, publishGrant }), env);
   const result = await response.json();
   assert.equal(response.status, 200);
   assert.equal(result.complete, true);
@@ -72,7 +74,8 @@ test('publishing enforces authentication, CORS and server-side validation', asyn
 
 test('upstream publish failures return HTTP 207 and never claim success', async () => {
   const handler = createHandler({ verify: async () => 'user', send: async () => { throw new Error('permission denied'); } });
-  const response = await handler(request(), env);
+  const publishGrant = await authorizePublication({ ...body, captchaToken: 'test' }, planPublication(body, 'user'), 'user', 'https://geontfy.web.app', env, async () => Response.json({ success: true, hostname: 'geontfy.web.app' }));
+  const response = await handler(request({ ...body, publishGrant }), env);
   const result = await response.json();
   assert.equal(response.status, 207);
   assert.equal(result.complete, false);

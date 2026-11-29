@@ -1,5 +1,6 @@
 {
   "backendUrl": "https://geontfy.abbie.workers.dev",
   "vapidKey": "BImi-culCtCIsgG5VwdP29eGXVbnpSg6yXFauPVf2BInA-RN1PzslveoLtohbPpK3k5KAkx53RJMsfqHWI26p_k",
-  "tileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  "tileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "recaptchaSiteKey": "6LdgCDguAAAAANeL7HDg-OWf-t2-M0iWruZIKwFr"
 }

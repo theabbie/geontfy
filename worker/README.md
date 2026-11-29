@@ -48,3 +48,22 @@ precision 9, then greedily merges valid ancestors, up to 512 final topics. Infea
 budgets fail without sending. All new topics use p9 and ten ancestors per subscription.
 Legacy p6 topics are accepted only as previous state for safe removal during migration.
 The 544-topic previous-state bound permits 320 new plus 224 legacy topics.
+
+## Publish verification
+
+Publisher mode uses the reCAPTCHA v2 checkbox. `POST /publish/authorize` requires the
+same authenticated publication fields plus `captchaToken`. The Worker verifies this
+single-use response with Google and requires the returned hostname to equal the
+request origin hostname. A successful check returns a five-minute HS256 grant bound
+to the Firebase UID, origin, and SHA-256 digest of the normalized event.
+
+Every `POST /publish` batch requires `publishGrant`. It cannot authorize a different
+message, radius, location, topic, event ID, user, or origin. Reusing it only permits
+batches/retries of that same event while valid; rate limits and recipient event-ID
+deduplication still apply. The grant is not a durable one-time job record. Requests
+without valid verification fail before any FCM send. CAPTCHA failure or outage never
+falls back to unverified publishing. Subscriptions do not require CAPTCHA.
+
+`RECAPTCHA_SECRET_KEY` and `PUBLISH_GRANT_SECRET` are encrypted Wrangler secrets.
+`RECAPTCHA_SITE_KEY` is public and also appears in the frontend app configuration.
+The secret keys are never included in frontend code or repository files.

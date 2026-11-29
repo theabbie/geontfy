@@ -5,7 +5,7 @@ import firebaseConfig from './firebase-config.json';
 import { readState, receiveData, writeState } from './storage';
 import type { StoredState, Subscription } from './model';
 
-export interface AppConfig { backendUrl: string; vapidKey: string; tileUrl: string }
+export interface AppConfig { recaptchaSiteKey: string; backendUrl: string; vapidKey: string; tileUrl: string }
 export const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let listenerInstalled = false;
@@ -71,15 +71,23 @@ export async function resumeForegroundMessages(): Promise<void> {
   listenerInstalled = true;
 }
 
-export async function sendPublishBatch(body: import('./publishing').PendingPublication['input'] & { topics: string[] }, config: AppConfig): Promise<import('./publishing').PublishBatchResult> {
+async function publishRequest(path: string, body: unknown, config: AppConfig) {
   if (!config?.backendUrl) throw new Error('Publishing service is not configured.');
   await auth.authStateReady();
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
-  const response = await fetch(`${config.backendUrl}/publish`, {
+  const response = await fetch(`${config.backendUrl}${path}`, {
     method: 'POST', headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? 'Publishing service is unavailable. Retry with the same message.');
   return result;
+}
+
+export async function authorizePublish(input: import('./publishing').PendingPublication['input'], captchaToken: string, config: AppConfig): Promise<string> {
+  const result = await publishRequest('/publish/authorize', { ...input, captchaToken }, config);
+  return result.publishGrant;
+}
+export async function sendPublishBatch(body: import('./publishing').PendingPublication['input'] & { topics: string[] }, config: AppConfig, publishGrant: string): Promise<import('./publishing').PublishBatchResult> {
+  return publishRequest('/publish', { ...body, publishGrant }, config);
 }

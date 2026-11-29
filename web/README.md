@@ -43,3 +43,17 @@ by the new session-storage key and are not replayed automatically.
 
 The logo has no CSS border. Layers controls area, cover cells, the reference grid,
 and routing details; preferences persist locally. OpenStreetMap tiles are unfiltered.
+
+## Publisher checkbox
+
+The reCAPTCHA script loads only in publisher mode. A checkbox appears immediately
+above Publish; the normal horizontal widget fits the wider sidebar, with reduced side padding on narrow phones. If Publish is pressed before
+verification completes, the app freezes the prepared input, waits for the challenge,
+and sends automatically when solved. Cancel pending publish stops the wait.
+Network errors and expiration are shown inline. A verified user still needs to press
+Publish; merely solving the checkbox does not send an update.
+
+The app exchanges the response for an event-specific server grant, then uses that
+grant for the existing 32-topic batches. Verification tokens and grants remain in
+memory and are never saved with pending publications. A later retry requires fresh
+verification, while preserving the event ID for recipient deduplication.

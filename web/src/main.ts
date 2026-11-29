@@ -5,11 +5,12 @@ import type { Position } from 'geontfy';
 import { allTopics, emptyState, escapeHtml, geo, isActive, makeSubscription, upsertSubscription } from './model';
 import type { StoredState, Subscription } from './model';
 import { readState, recentEvents } from './storage';
-import { resumeForegroundMessages, synchronizeSubscriptions, sendPublishBatch } from './firebase';
+import { resumeForegroundMessages, synchronizeSubscriptions, sendPublishBatch, authorizePublish } from './firebase';
 import type { AppConfig } from './firebase';
 import { preparePublication, sendPublication } from './publishing';
 import type { PendingPublication } from './publishing';
 import './style.css';
+import { mountCaptcha, waitForCaptcha, resetCaptcha } from './captcha';
 
 const icons = { ArrowUpRight, Radio, Send, LocateFixed, MapPin, Users, Route, CloudSun, CalendarDays, Check, Sparkles, BellPlus, ArrowRight, LockKeyhole, Grid2x2, MousePointer2, Focus, ScanLine, ChevronDown, X, BellOff, Trash2, RefreshCw, Github };
 const refreshIcons = () => createIcons({ icons });
@@ -19,6 +20,7 @@ let position: Position = { lat: 12.9716, lon: 77.5946 };
 let state: StoredState = emptyState();
 let config: AppConfig;
 let busy = false;
+let captchaWait: AbortController | undefined;
 let gridVisible = false;
 let positionRevision = 0;
 let locationRequest = 0;
@@ -45,6 +47,7 @@ function status(message: string, error = false) {
 }
 function setBusy(value: boolean) {
   busy = value;
+  document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('.sidebar input, .sidebar textarea, .topic-chip, #locate-button').forEach(input => input.disabled = value);
   element<HTMLButtonElement>('action-button').disabled = value;
   element<HTMLButtonElement>('retry-button').disabled = value;
   document.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(button => button.disabled = value);
@@ -52,6 +55,7 @@ function setBusy(value: boolean) {
   button.querySelector('span')!.textContent = value ? (mode === 'publisher' ? 'Publishing…' : 'Updating subscriptions…') : mode === 'subscriber' ? 'Subscribe to this area' : 'Publish to this area';
 }
 function setPosition(next: Position, label = 'Pinned location', recenter = false) {
+  if (busy) return;
   positionRevision++;
   element('location-hint').textContent = 'Click anywhere on the map to move your pin.';
   position = { lat: next.lat, lon: ((next.lon + 180) % 360 + 360) % 360 - 180 };
@@ -174,8 +178,18 @@ async function publish() {
       },
     }, pendingPublication);
     const pending = pendingPublication;
+    if (!config) throw new Error('App configuration is still loading. Please try again.');
     setBusy(true);
-    await sendPublication(pending, body => sendPublishBatch(body, config), current => {
+    captchaWait = new AbortController();
+    element('cancel-publish').hidden = false;
+    element('action-button').querySelector('span')!.textContent = 'Waiting for verification…';
+    status('Complete the checkbox or challenge. Your prepared update will publish automatically.');
+    const captchaToken = await waitForCaptcha(config.recaptchaSiteKey, captchaWait.signal);
+    element('cancel-publish').hidden = true;
+    status('Verifying your update…');
+    const publishGrant = await authorizePublish(pending.input, captchaToken, config);
+    resetCaptcha();
+    await sendPublication(pending, body => sendPublishBatch(body, config, publishGrant), current => {
       sessionStorage.setItem('geontfy:pending-publication:p9', JSON.stringify(current));
       status(`FCM accepted ${current.totalTopics - current.pendingTopics.length}/${current.totalTopics} topic sends…`);
     });
@@ -184,7 +198,7 @@ async function publish() {
     status(`Published #${pending.input.topicId}. FCM accepted all ${pending.totalTopics} topic sends. Device delivery may take time.`);
   } catch (error) {
     status(error instanceof Error ? error.message : 'Publishing failed. Retry the same message.', true);
-  } finally { setBusy(false); }
+  } finally { captchaWait = undefined; element('cancel-publish').hidden = true; resetCaptcha(); setBusy(false); }
 }
 function setMode(next: typeof mode) {
   if (busy) return;
@@ -195,6 +209,8 @@ function setMode(next: typeof mode) {
     element(`${name}-tab`).setAttribute('aria-selected', String(name === mode));
   }
   element('publisher-settings').hidden = mode !== 'publisher';
+  element('captcha-panel').hidden = mode !== 'publisher';
+  if (mode === 'publisher' && config) void mountCaptcha(config.recaptchaSiteKey).catch(error => status(error.message, true));
   element('general-option').hidden = mode === 'publisher';
   element('action-note').innerHTML = mode === 'publisher'
     ? '<i data-lucide="send"></i> Sends a real update to this topic within the radius.'
@@ -206,6 +222,7 @@ function setMode(next: typeof mode) {
   refreshIcons();
 }
 element('subscriber-tab').addEventListener('click', () => setMode('subscriber'));
+element('cancel-publish').addEventListener('click', () => captchaWait?.abort());
 element('publisher-tab').addEventListener('click', () => setMode('publisher'));
 element('topic-input').addEventListener('input', () => {
   document.querySelectorAll<HTMLElement>('[data-topic]').forEach(button => button.classList.toggle('selected', button.dataset.topic === topic()));
@@ -331,6 +348,7 @@ try {
   const response = await fetch('/app-config.json');
   if (!response.ok) throw new Error('Unable to load app configuration. Reload to try again.');
   config = await response.json();
+  if (!element('publisher-settings').hidden) void mountCaptcha(config.recaptchaSiteKey).catch(error => status(error.message, true));
   L.tileLayer(config.tileUrl, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>', keepBuffer: 1 }).addTo(map);
   state = await readState();
   renderSubscriptions();
